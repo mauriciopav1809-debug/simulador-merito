@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de Mérito</title>
+<style>
+  :root {
+    --bg: #F5F5F7; --card: #FFFFFF; --txt: #1D1D1F; --sub: #6E6E73; --linha: #E5E5EA;
+    --azul: #007AFF; --verde: #248A3D; --cinza: #8E8E93; --laranja: #FF9F0A; --vermelho: #FF453A;
+    --sombra: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #000; --card: #1C1C1E; --txt: #F5F5F7; --sub: #98989D; --linha: #38383A; --sombra: none; --azul: #0A84FF; --verde: #30D158; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--txt);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  .pagina { max-width: 1080px; margin: 0 auto; padding: 40px 24px 64px; }
+  header h1 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; margin: 0; }
+  header p { color: var(--sub); margin: 6px 0 0; font-size: 15px; }
+  h2 { font-size: 22px; font-weight: 700; letter-spacing: -.01em; margin: 44px 0 6px; }
+  .legenda { color: var(--sub); margin: 0 0 16px; font-size: 14px; }
+  .card { background: var(--card); border-radius: 18px; box-shadow: var(--sombra); padding: 22px 24px; }
+  .grade3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 820px) { .grade3 { grid-template-columns: 1fr; } }
+
+  /* Hoje */
+  .hoje { display: grid; grid-template-columns: 240px 1fr; gap: 28px; align-items: center; margin-top: 28px; }
+  @media (max-width: 820px) { .hoje { grid-template-columns: 1fr; } }
+  .numero { font-size: 56px; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+  .rotulo { color: var(--sub); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+  .ok { color: var(--verde); font-size: 14px; margin-top: 8px; font-weight: 500; }
+  .barra { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--linha); }
+  .barra span { display: block; height: 100%; }
+  .chaves { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; font-size: 13px; color: var(--sub); }
+  .chaves i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  .chaves b { color: var(--txt); font-weight: 600; margin-left: 4px; }
+
+  /* Cenários */
+  .cen { cursor: pointer; border: 2px solid transparent; transition: border-color .15s, transform .15s; position: relative; }
+  .cen:hover { transform: translateY(-1px); }
+  .cen.ativo { border-color: var(--c); }
+  .cen .nome { font-weight: 600; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  .cen .nome i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+  .cen .resumo { color: var(--sub); font-size: 13px; margin: 8px 0 18px; min-height: 58px; }
+  .cen .grande { font-size: 40px; font-weight: 700; letter-spacing: -.02em; line-height: 1; }
+  .cen .mais { color: var(--c); font-weight: 600; font-size: 14px; margin-top: 6px; }
+  .cen .antes { color: var(--sub); font-size: 13px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--linha); }
+  .selo { position: absolute; top: 16px; right: 18px; font-size: 12px; color: var(--c); font-weight: 600; opacity: 0; }
+  .cen.ativo .selo { opacity: 1; }
+
+  /* Gráfico */
+  svg text { fill: var(--sub); font-size: 12px; font-family: inherit; }
+  .grafico { width: 100%; height: auto; display: block; }
+
+  /* Segmentado */
+  .seg { display: inline-flex; background: var(--linha); border-radius: 9px; padding: 2px; flex-wrap: wrap; margin-bottom: 14px; }
+  .seg button { border: 0; background: transparent; color: var(--txt); font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 7px; cursor: pointer; }
+  .seg button.ativo { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.12); font-weight: 600; }
+
+  /* Tabelas */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: var(--sub); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; padding: 0 10px 10px; }
+  td { padding: 11px 10px; border-top: 1px solid var(--linha); vertical-align: top; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.total td { font-weight: 700; font-size: 16px; }
+  td .det, .tempo .det { display: block; color: var(--sub); font-size: 12px; margin-top: 2px; white-space: normal; }
+  #comparacao { table-layout: fixed; }
+  #comparacao td:first-child, #comparacao th:first-child { width: 22%; }
+  .melhor { font-weight: 700; }
+  .fonte { color: var(--sub); font-size: 12px; }
+  .fonte a { color: var(--azul); text-decoration: none; }
+
+  /* Linha do tempo */
+  .tempo { list-style: none; margin: 0; padding: 0; }
+  .tempo li { display: grid; grid-template-columns: 96px 1fr auto; gap: 14px; padding: 12px 0; border-top: 1px solid var(--linha); align-items: center; }
+  .tempo li:first-child { border-top: 0; }
+  .tempo .quando { color: var(--sub); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .pill { font-weight: 600; font-size: 13px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--verde) 16%, transparent); color: var(--verde); white-space: nowrap; }
+  .pill.zero { background: var(--linha); color: var(--sub); }
+  .tag { font-size: 11px; font-weight: 600; color: var(--laranja); margin-left: 6px; }
+
+  /* Ajustes */
+  .ajustes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px 24px; }
+  .ajustes label { display: block; font-size: 13px; color: var(--sub); margin-bottom: 6px; }
+  select, input[type=number] { width: 100%; font: inherit; color: var(--txt); background: var(--bg); border: 1px solid var(--linha); border-radius: 10px; padding: 9px 10px; }
+  .botao { border: 0; background: var(--azul); color: #fff; font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 10px; cursor: pointer; }
+  .botao.leve { background: var(--linha); color: var(--txt); }
+  .acoes { margin-top: 18px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .aviso { color: var(--laranja); font-size: 13px; }
+
+  details summary { cursor: pointer; font-weight: 600; list-style: none; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: " ›"; color: var(--sub); }
+  details[open] summary::after { content: " ⌄"; }
+  .conferir li { margin: 8px 0; font-size: 14px; }
+  .conferir li span { color: var(--sub); }
+  .leg { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--sub); margin-bottom: 8px; }
+  .leg i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  .nota { color: var(--sub); font-size: 13px; margin-top: 14px; }
+  .fixo { font-weight: 600; padding: 9px 0; }
+  @media (max-width: 600px) {
+    .pagina { padding: 24px 14px 48px; } header h1 { font-size: 28px; } .numero { font-size: 46px; }
+    svg text { font-size: 26px; } #comparacao td .det { display: none; } #comparacao { font-size: 13px; }
+    td, th { padding-left: 6px; padding-right: 6px; } .tempo li { grid-template-columns: 70px 1fr auto; gap: 8px; }
+    #catalogo td:nth-child(3), #catalogo th:nth-child(3) { display: none; }
+  }
+  footer { color: var(--sub); font-size: 12px; text-align: center; margin-top: 48px; }
+</style>
+</head>
+<body>
+<div id="avisoExemplo" style="max-width:1100px;margin:16px auto 0;padding:14px 18px;border-radius:14px;background:#1c3a5e;color:#fff;font:15px/1.45 -apple-system,Segoe UI,Roboto,sans-serif">
+  <b>Os números abaixo são um exemplo fictício.</b> Para simular a sua carreira:
+  1) <a href="https://github.com/mauriciopav1809-debug/simulador-merito/archive/refs/heads/main.zip" style="color:#9cd0ff">baixe o simulador</a> e descompacte;
+  2) abra o arquivo <b>meus-dados.js</b> no Bloco de Notas e troque os exemplos pelos dados da sua FVM (as instruções estão no próprio arquivo);
+  3) dê dois cliques em <b>Simulador.html</b>. Tudo roda no seu computador: nenhum dado sai dele.
+</div>
+<div class="pagina">
+  <header>
+    <h1>Simulador de Mérito</h1>
+    <p id="subtitulo"></p>
+  </header>
+
+  <div class="card hoje">
+    <div>
+      <div class="rotulo" id="rotuloHoje">Sua FVM</div>
+      <div class="numero" id="hojeTotal"></div>
+      <div class="ok" id="hojeConfere"></div>
+    </div>
+    <div>
+      <div class="barra" id="hojeBarra"></div>
+      <div class="chaves" id="hojeChaves"></div>
+    </div>
+  </div>
+
+  <h2>Cenários até a EsAO</h2>
+  <p class="legenda">Toque num cenário para ver a linha do tempo dele. O número grande é a FVM ao concluir a EsAO.</p>
+  <div class="grade3" id="cenarios"></div>
+
+  <h2>Evolução ano a ano</h2>
+  <p class="legenda">FVM fotografada em 31/10 de cada ano (data de encerramento das alterações) e ao fim da EsAO.</p>
+  <div class="card"><div class="leg" id="legenda"></div><svg class="grafico" id="grafico" viewBox="0 0 1000 340" role="img" aria-label="Gráfico da FVM por ano"></svg></div>
+
+  <h2>Lado a lado</h2>
+  <p class="legenda">De onde vem cada ponto, no momento escolhido. Em negrito, o maior valor da linha.</p>
+  <div class="card">
+    <div class="seg" id="momentos"></div>
+    <table id="comparacao"></table>
+  </div>
+
+  <h2 id="tituloTempo">Linha do tempo</h2>
+  <p class="legenda">Cada escolha do cenário e quanto ela soma na FVM ao fim da EsAO. Zero quer dizer que a norma não deixa pontuar (teto já atingido).</p>
+  <div class="card"><ul class="tempo" id="tempo"></ul><div class="aviso" id="avisos"></div></div>
+
+  <h2>O que cada escolha vale</h2>
+  <p class="legenda">Pontos pela norma vigente, no posto de 1º Ten e Cap, com a fonte de cada número.</p>
+  <div class="card"><table id="catalogo"></table></div>
+
+  <h2>Ajustes rápidos</h2>
+  <p class="legenda">Mude e veja na hora. Os ajustes do cenário valem para o cenário selecionado lá em cima; os demais valem para todos.</p>
+  <div class="card">
+    <div class="ajustes" id="ajustes"></div>
+    <div class="acoes">
+      <button class="botao leve" id="restaurar">Voltar ao original</button>
+      <span class="fonte" id="salvo"></span>
+    </div>
+    <div class="nota">Os ajustes ficam salvos neste computador e valem por cima do arquivo meus-dados.js. Se você editar o arquivo, clique em "Voltar ao original" para ver a edição.</div>
+  </div>
+
+  <h2>Pontos a conferir</h2>
+  <p class="legenda">Onde a norma não foi achada ou é ambígua. O número continua editável em parametros.js.</p>
+  <div class="card"><details><summary id="qtdConferir"></summary><ol class="conferir" id="conferir"></ol></details></div>
+
+  <footer>Simulador offline · Crédito: 1º Ten Cav Veiga · Preencha meus-dados.js com os seus dados</footer>
+</div>
+
+<script src="parametros.js"></script>
+<script src="meus-dados.js"></script>
+<script src="motor.js"></script>
+<script>if(window.MEUS_DADOS&&MEUS_DADOS.nome&&MEUS_DADOS.nome!=="Seu nome"){var _a=document.getElementById("avisoExemplo");if(_a)_a.style.display="none";}</script>
+<script>
+(function () {
+  "use strict";
+  var P = window.PARAMETROS, ORIG = JSON.parse(JSON.stringify(window.MEUS_DADOS)), M = window.Motor;
+  var CHAVE = "simuladorMerito.ajustes.v1";
+  var CORES = { cursos: "#0A84FF", idiomas: "#5E5CE6", trabalhos: "#BF5AF2", taf: "#FF9F0A", tat: "#FFD60A",
+    tssd: "#30D158", vivencia: "#64D2FF", instrutor: "#FF375F", medalhas: "#AC8E68", elogios: "#32ADE6", demeritos: "#FF453A" };
+  var D, selecionado = null, momento = null;
+
+  function fmt(x, casas) {
+    return Number(x).toLocaleString("pt-BR", { minimumFractionDigits: casas == null ? 3 : casas, maximumFractionDigits: 3 });
+  }
+  function fmtCurto(x) { return Number(x).toLocaleString("pt-BR", { maximumFractionDigits: 3 }); }
+  function data(s) { return s.split("-").reverse().join("/"); }
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  // ---------- Ajustes salvos ----------
+  function lerAjustes() { try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch (e) { return {}; } }
+  function aplicarAjustes() {
+    D = JSON.parse(JSON.stringify(ORIG));
+    var a = lerAjustes();
+    if (a.anoEsao && +a.anoEsao !== D.esao.ano) {
+      var delta = +a.anoEsao - D.esao.ano;
+      D.esao.ano = +a.anoEsao; D.esao.conclusao = a.anoEsao + D.esao.conclusao.slice(4);
+      D.cenarios.forEach(function (c) { (c.movimentacoes || []).concat(c.funcoes || []).forEach(function (x) { if (x.fim) x.fim = (+x.fim.slice(0, 4) + delta) + x.fim.slice(4); }); });
+    }
+    if (a.medalha != null) D.incluirMedalhaHipotese = a.medalha === "sim";
+    P.cursos.especializacao.aplicarTeto = a.teto !== "nao";
+    if (a.taf2026) D.situacaoAtual.taf[D.anoAtual] = a.taf2026.slice();
+    if (a.tat2026) D.situacaoAtual.tat[D.anoAtual] = a.tat2026;
+    D.cenarios.forEach(function (c) {
+      var x = (a.cen || {})[c.id]; if (!x) return;
+      ["tafPadrao", "tatPadrao", "esaoPos"].forEach(function (k) { if (x[k]) c[k] = x[k]; });
+      if (x.esaoNota) c.esaoNota = +x.esaoNota;
+    });
+  }
+  function salvar(fn) { var a = lerAjustes(); fn(a); localStorage.setItem(CHAVE, JSON.stringify(a)); el("salvo").textContent = "Ajuste salvo neste computador."; tudo(); }
+
+  // ---------- Render ----------
+  function tudo() {
+    aplicarAjustes();
+    if (!D.cenarios.some(function (c) { return c.id === selecionado; })) selecionado = D.cenarios[0].id;
+    var series = {};
+    D.cenarios.forEach(function (c) { series[c.id] = M.serie(P, D, c); });
+    var ultimo = series[D.cenarios[0].id].length - 1;
+    if (momento == null || momento > ultimo) momento = ultimo;
+
+    el("subtitulo").innerHTML = esc("Ficha de Valorização do Mérito · " + D.nome + " · norma " + P.norma) + (Object.keys(lerAjustes()).length ? '<br><span class="aviso">Há ajustes rápidos salvos valendo por cima do arquivo. Veja no fim da página.</span>' : "");
+
+    // Hoje
+    var hoje = M.calcular(P, D, D.cenarios[0], M.dt(D.fvmReferencia.data.slice(0, 4) + "-" + P.diaMesFecho.valor));
+    el("hojeTotal").textContent = fmt(hoje.total);
+    el("rotuloHoje").textContent = (D.nome === "Seu nome" ? "FVM do exemplo" : "Sua FVM") + " (dados de " + data(D.fvmReferencia.data) + ")";
+    el("legenda").innerHTML = D.cenarios.map(function (c) { return '<span><i style="background:' + c.cor + '"></i>' + esc(c.nome) + "</span>"; }).join("");
+    var totalRef = D.fvmReferencia.total;
+    if (typeof totalRef !== "number") el("hojeConfere").innerHTML = '<span class="aviso">Preencha meus-dados.js com a sua FVM</span>';
+    else if (Math.abs(hoje.total - totalRef) < 0.0005) el("hojeConfere").innerHTML = "✓ Igual à sua FVM oficial";
+    else el("hojeConfere").innerHTML = '<span class="aviso">Sua FVM oficial mostra ' + fmt(totalRef) + "</span>";
+    var pos = Object.keys(hoje.comp).filter(function (k) { return hoje.comp[k].pts > 0; });
+    el("hojeBarra").innerHTML = pos.map(function (k) { return '<span title="' + M.ROTULOS[k] + '" style="width:' + (hoje.comp[k].pts / hoje.total * 100) + '%;background:' + CORES[k] + '"></span>'; }).join("");
+    el("hojeChaves").innerHTML = pos.map(function (k) { return '<span><i style="background:' + CORES[k] + '"></i>' + M.ROTULOS[k] + "<b>" + fmtCurto(hoje.comp[k].pts) + "</b></span>"; }).join("");
+
+    // Cartões
+    el("cenarios").innerHTML = D.cenarios.map(function (c) {
+      var s = series[c.id], fim = s[s.length - 1].r.total, antes = s[s.length - 2];
+      return '<div class="card cen' + (c.id === selecionado ? " ativo" : "") + '" data-id="' + c.id + '" style="--c:' + c.cor + '">' +
+        '<div class="selo">Selecionado</div>' +
+        '<div class="nome"><i></i>' + esc(c.nome) + "</div>" +
+        '<div class="resumo">' + esc(c.resumo) + "</div>" +
+        '<div class="rotulo">Ao concluir a EsAO</div><div class="grande">' + fmt(fim) + "</div>" +
+        '<div class="mais">+' + fmt(fim - hoje.total) + " sobre hoje</div>" +
+        '<div class="antes">Em ' + antes.rotulo + " (antes da nota da EsAO): <b>" + fmt(antes.r.total) + "</b></div></div>";
+    }).join("");
+    Array.prototype.forEach.call(document.querySelectorAll(".cen"), function (n) {
+      n.onclick = function () { selecionado = n.getAttribute("data-id"); tudo(); };
+    });
+
+    grafico(series);
+    comparacao(series);
+    linhaTempo();
+    catalogo();
+    ajustes();
+    conferir();
+  }
+
+  function grafico(series) {
+    var W = 1000, H = 340, m = { e: 48, d: 24, t: 16, b: 40 };
+    var nomes = series[D.cenarios[0].id].map(function (p) { return p.curto; });
+    var max = 0; D.cenarios.forEach(function (c) { series[c.id].forEach(function (p) { max = Math.max(max, p.r.total); }); });
+    max = Math.ceil(max / 10) * 10; var min = Math.floor(series[D.cenarios[0].id][0].r.total / 10) * 10;
+    function x(i) { return m.e + i * (W - m.e - m.d) / (nomes.length - 1); }
+    function y(v) { return m.t + (1 - (v - min) / (max - min)) * (H - m.t - m.b); }
+    var g = "";
+    for (var v = min; v <= max; v += 10) {
+      g += '<line x1="' + m.e + '" x2="' + (W - m.d) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--linha)" />';
+      g += '<text x="' + (m.e - 10) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + "</text>";
+    }
+    nomes.forEach(function (n, i) { g += '<text x="' + x(i) + '" y="' + (H - 14) + '" text-anchor="middle">' + n + "</text>"; });
+    D.cenarios.forEach(function (c) {
+      var s = series[c.id], larg = c.id === selecionado ? 3.5 : 2, op = c.id === selecionado ? 1 : 0.55;
+      g += '<polyline fill="none" stroke="' + c.cor + '" stroke-width="' + larg + '" stroke-linejoin="round" stroke-linecap="round" opacity="' + op + '" points="' +
+        s.map(function (p, i) { return x(i) + "," + y(p.r.total); }).join(" ") + '" />';
+      s.forEach(function (p, i) {
+        g += '<circle cx="' + x(i) + '" cy="' + y(p.r.total) + '" r="' + (c.id === selecionado ? 4.5 : 3) + '" fill="' + c.cor + '" opacity="' + op + '"><title>' + esc(c.nome) + " · " + p.rotulo + ": " + fmt(p.r.total) + "</title></circle>";
+      });
+      var u = s[s.length - 1];
+      if (c.id === selecionado) g += '<text x="' + (x(s.length - 1) - 8) + '" y="' + (y(u.r.total) - 10) + '" text-anchor="end" style="fill:' + c.cor + ';font-weight:600">' + fmt(u.r.total) + "</text>";
+    });
+    el("grafico").innerHTML = g;
+  }
+
+  function comparacao(series) {
+    var s0 = series[D.cenarios[0].id];
+    el("momentos").innerHTML = s0.map(function (p, i) { return '<button data-i="' + i + '"' + (i === momento ? ' class="ativo"' : "") + ">" + p.curto + "</button>"; }).join("");
+    Array.prototype.forEach.call(el("momentos").querySelectorAll("button"), function (b) { b.onclick = function () { momento = +b.getAttribute("data-i"); tudo(); }; });
+    var rs = D.cenarios.map(function (c) { return series[c.id][momento].r; });
+    var h = "<tr><th>Componente</th>" + D.cenarios.map(function (c) { return '<th class="n" style="color:' + c.cor + '">' + esc(c.nome) + "</th>"; }).join("") + "</tr>";
+    Object.keys(M.ROTULOS).forEach(function (k) {
+      var vals = rs.map(function (r) { return r.comp[k].pts; });
+      if (vals.every(function (v) { return v === 0; })) return;
+      var mx = Math.max.apply(null, vals), mn = Math.min.apply(null, vals);
+      h += "<tr><td>" + M.ROTULOS[k] + "</td>" + rs.map(function (r) {
+        var v = r.comp[k].pts;
+        return '<td class="n' + (v === mx && mx !== mn ? " melhor" : "") + '">' + fmtCurto(v) + '<span class="det">' + esc(r.comp[k].det) + "</span></td>";
+      }).join("") + "</tr>";
+    });
+    h += '<tr class="total"><td>Total</td>' + rs.map(function (r) { return '<td class="n">' + fmt(r.total) + "</td>"; }).join("") + "</tr>";
+    el("comparacao").innerHTML = h;
+  }
+
+  function linhaTempo() {
+    var c = D.cenarios.filter(function (x) { return x.id === selecionado; })[0];
+    el("tituloTempo").innerHTML = 'Linha do tempo · <span style="color:' + c.cor + '">' + esc(c.nome) + "</span>";
+    var ev = M.linhaDoTempo(P, D, c);
+    el("tempo").innerHTML = ev.map(function (e) {
+      var q = e.rotina ? "Todo ano" : data(e.data).slice(3);
+      return '<li><span class="quando">' + q + "</span><span>" + esc(e.desc) + (e.conferir ? '<span class="tag">CONFERIR</span>' + (e.pts === 0 ? '<span class="det fonte">fora da conta até ser confirmada (ligue em Ajustes rápidos)</span>' : "") : "") + (e.pts === 0 && e.nota ? '<span class="det fonte">não soma: ' + e.nota + " (Quadro 3)</span>" : "") +
+        '</span><span class="pill' + (e.pts === 0 ? " zero" : "") + '">' + (e.pts > 0 ? "+" : "") + fmtCurto(e.pts) + "</span></li>";
+    }).join("");
+    var fim = M.calcular(P, D, c, M.dt(D.esao.conclusao));
+    el("avisos").textContent = fim.avisos.join(" ");
+  }
+
+  function catalogo() {
+    var T = P.tssd.funcoes;
+    var linhas = [
+      ["Nota da EsAO", "nota x 2", "Ao concluir o curso. Cada 0,1 na nota vale 0,2 ponto.", "20", P.cursos.aperfeicoamentoMultiplicador.fonte],
+      ["Pós-graduação na EsAO", "2 (lato sensu) ou 3 (mestrado)", "Lato sensu é a especialização que vem com o curso; mestrado é à parte. Não somam entre si", "", P.cursos.mestradoEsAO.fonte],
+      ["TAF", "E 0,4 · MB 0,2 · B 0,1 por teste", "Contam só os 5 anos anteriores ao ano do processo", fmtCurto(P.taf.teto.valor), P.taf.janelaAnos.fonte],
+      ["Tiro (TAT)", "E 0,4 · MB 0,2 · B 0,1 por ano", "Mesma janela de 5 anos", fmtCurto(P.tat.teto.valor), P.tat.E.fonte],
+      ["Idioma", "2 (todas as habilidades nível 2 ou mais) · 2,5 (todas 4) · 1,5 (oral 1)", "Até 3 idiomas", fmtCurto(P.idiomas.teto.valor), P.idiomas.todosNivel2a4.fonte],
+      ["Trabalho útil", "MB 2 · B 1", "Homologado pelo EME; até 2 trabalhos", fmtCurto(P.trabalhosUteis.teto.valor), P.trabalhosUteis.teto.fonte],
+      ["Tempo de instrutor", "1,5 por ano letivo", "Mais de 180 dias no ano", fmtCurto(P.instrutor.teto.valor), P.instrutor.porAnoLetivo.fonte],
+      ["Vivência em outro C Mil A", "2 por C Mil A", "720 dias; 545 se for comandante de OM, instrutor ou sair para curso; 610 ao sair de Guarnição Especial", fmtCurto(P.vivencia.teto.valor), P.vivencia.diasMinimos.fonte],
+      ["Tempo após a formação", "1 por ano", "Automático (fração acima de 180 dias conta)", "sem teto", P.tssd.aposFormacao.fonte],
+      [T.cmtOmValorSU.nome, "2 por ano", "O Esqd é a própria OM (não faz parte de um Regimento). Já como Cap", "sem teto", T.cmtOmValorSU.fonte],
+      [T.cmtPEF.nome, "1,5 por ano", "", "sem teto", T.cmtPEF.fonte],
+      [T.cmtSUincorporada.nome, "0,5 por ano", "Comandar Esqd dentro de um Regimento", "sem teto", T.cmtSUincorporada.fonte],
+      [T.od.nome + " / " + T.scmtOm.nome, "1 por ano", "", "sem teto", T.od.fonte],
+      ["Missão de paz no exterior", "1 por semestre", "", fmtCurto(P.tssd.missaoPazPorSemestre.teto), P.tssd.missaoPazPorSemestre.fonte],
+      ["Curso de especialização ou extensão", "2", "Só com código no catálogo de cursos. Respeita o teto do posto", fmtCurto(P.cursos.especializacao.teto), P.cursos.especializacao.fonte],
+      ["Medalha Militar de Bronze", "3", "Critério de concessão fora da norma", "", P.medalhas.militarBronze.fonte],
+      ["Medalha Corpo de Tropa de Bronze", "3", "Critério de concessão fora da norma", "", P.medalhas.corpoTropaBronze.fonte],
+      ["Elogio de citação de mérito", "3 · 2 · 1", "Homologado pelo Ch DGP", "sem teto", P.elogios.campanha.fonte],
+      ["Punição (desconta)", "prisão 6 · detenção 3 · repreensão 1", "Até o cancelamento", "", P.demeritos.prisao.fonte]
+    ];
+    el("catalogo").innerHTML = "<tr><th>Escolha</th><th>Pontos</th><th>Regra</th><th class=\"n\">Teto</th></tr>" + linhas.map(function (l) {
+      return "<tr><td>" + esc(l[0]) + '<span class="det fonte">' + esc(l[4]) + "</span></td><td>" + esc(l[1]) + "</td><td>" + esc(l[2]) + '</td><td class="n">' + esc(l[3]) + "</td></tr>";
+    }).join("") + '<tr><td colspan="4" class="fonte">Texto oficial: <a href="' + P.linkNorma + '">' + esc(P.norma) + "</a>.</td></tr>";
+  }
+
+  function opc(lista, atual) { return lista.map(function (v) { return '<option value="' + v[0] + '"' + (String(v[0]) === String(atual) ? " selected" : "") + ">" + v[1] + "</option>"; }).join(""); }
+  var MENC = [["E", "E (excelente)"], ["MB", "MB (muito bom)"], ["B", "B (bom)"]];
+  var MENC26 = [["?", "Ainda não sei"]].concat(MENC);
+
+  function ajustes() {
+    var c = D.cenarios.filter(function (x) { return x.id === selecionado; })[0];
+    var AA = D.anoAtual, t26 = D.situacaoAtual.taf[AA] || ["?", "?"];
+    var anos = []; for (var a = ORIG.esao.ano - 2; a <= ORIG.esao.ano + 2; a++) anos.push([a, a]);
+    var aj = lerAjustes();
+    var notas = []; for (var n = 60; n <= 100; n += 1) notas.push([n / 10, String(n / 10).replace(".", ",")]);
+    el("ajustes").innerHTML =
+      '<div><label>Cenário selecionado</label><div class="fixo" style="color:' + c.cor + '">' + esc(c.nome) + "</div></div>" +
+      '<div><label>TAF dos próximos anos</label><select id="aj-taf">' + opc(MENC, c.tafPadrao) + "</select></div>" +
+      '<div><label>Tiro (TAT) dos próximos anos</label><select id="aj-tat">' + opc(MENC, c.tatPadrao) + "</select></div>" +
+      '<div><label>Nota esperada na EsAO</label><select id="aj-nota">' + opc(notas, c.esaoNota) + "</select></div>" +
+      '<div><label>Pós-graduação na EsAO</label><select id="aj-pos">' + opc([["lato", "Lato sensu (2)"], ["mestrado", "Mestrado (3)"], ["nenhum", "Nenhuma"]], c.esaoPos) + "</select></div>" +
+      '<div><label>Ano da EsAO (todos os cenários)</label><select id="aj-ano">' + opc(anos, D.esao.ano) + "</select></div>" +
+      '<div><label>1º TAF de ' + AA + ' (seu resultado)</label><select id="aj-taf1">' + opc(MENC26, t26[0]) + "</select></div>" +
+      '<div><label>2º TAF de ' + AA + ' (seu resultado)</label><select id="aj-taf2">' + opc(MENC26, t26[1]) + "</select></div>" +
+      '<div><label>TAT de ' + AA + ' (seu resultado)</label><select id="aj-tat26">' + opc(MENC26, D.situacaoAtual.tat[AA]) + "</select></div>" +
+      '<div><label>Estágio ou curso novo de especialização</label><select id="aj-teto">' + opc([["sim", "Não soma (teto)"], ["nao", "Soma 2 cada"]], aj.teto === "nao" ? "nao" : "sim") + "</select></div>";
+    function cen(k, v) { salvar(function (a) { a.cen = a.cen || {}; a.cen[selecionado] = a.cen[selecionado] || {}; a.cen[selecionado][k] = v; }); }
+    el("aj-taf").onchange = function () { cen("tafPadrao", this.value); };
+    el("aj-tat").onchange = function () { cen("tatPadrao", this.value); };
+    el("aj-nota").onchange = function () { cen("esaoNota", this.value); };
+    el("aj-pos").onchange = function () { cen("esaoPos", this.value); };
+    el("aj-ano").onchange = function () { var v = this.value; salvar(function (a) { a.anoEsao = v; }); };
+    el("aj-taf1").onchange = el("aj-taf2").onchange = function () { var v = [el("aj-taf1").value, el("aj-taf2").value]; salvar(function (a) { a.taf2026 = v; }); };
+    el("aj-tat26").onchange = function () { var v = this.value; salvar(function (a) { a.tat2026 = v; }); };
+    el("aj-teto").onchange = function () { var v = this.value; salvar(function (a) { a.teto = v; }); };
+  }
+
+  function conferir() {
+    var itens = [];
+    (function varre(o, cam) {
+      Object.keys(o).forEach(function (k) {
+        var v = o[k];
+        if (v && typeof v === "object") {
+          if (v.conferir) itens.push([v.nome || cam.concat(k).join(" › "), v.conferir]);
+          varre(v, cam.concat(k));
+        }
+      });
+    })(P, []);
+    itens.push(["Ano da EsAO", D.esao.conferir]);
+    el("qtdConferir").textContent = itens.length + " pontos a conferir";
+    el("conferir").innerHTML = itens.map(function (i) { return "<li><b>" + esc(i[0]) + "</b><br><span>" + esc(i[1]) + "</span></li>"; }).join("");
+  }
+
+  el("restaurar").onclick = function () { localStorage.removeItem(CHAVE); el("salvo").textContent = "Voltou ao que está nos arquivos."; tudo(); };
+  tudo();
+})();
+</script>
+</body>
+</html>
